@@ -1,0 +1,176 @@
+{% extends 'base.html' %}
+{% block title %}Reuse Detection — SecureAudit{% endblock %}
+{% block page_title %}Reuse Detection{% endblock %}
+{% block content %}
+
+<div class="reuse-header-bar">
+  <div class="reuse-stats-row">
+    <div class="reuse-stat-card {% if reuse.reused_count > 0 %}danger{% endif %}">
+      <div class="rsb-num">{{ reuse.reused_count }}</div>
+      <div class="rsb-label">Reused Passwords</div>
+    </div>
+    <div class="reuse-stat-card">
+      <div class="rsb-num">{{ reuse.unique_count }}</div>
+      <div class="rsb-label">Unique Passwords</div>
+    </div>
+    <div class="reuse-stat-card">
+      <div class="rsb-num">{{ reuse.total_accounts }}</div>
+      <div class="rsb-label">Total Accounts</div>
+    </div>
+    <div class="reuse-stat-card {{ 'danger' if reuse.overall_risk in ['Critical','High'] else 'warning' if reuse.overall_risk == 'Medium' else '' }}">
+      <div class="rsb-num">{{ reuse.overall_risk }}</div>
+      <div class="rsb-label">Overall Risk</div>
+    </div>
+  </div>
+</div>
+
+<!-- Risk Meter -->
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">Password Reuse Risk Score</h2>
+  </div>
+  <div class="risk-meter-wrap">
+    <div class="risk-meter-bar">
+      <div class="risk-meter-fill" style="width: {{ reuse.risk_score }}%"
+           data-risk="{{ reuse.overall_risk }}"></div>
+    </div>
+    <div class="risk-labels">
+      <span>Low</span><span>Medium</span><span>High</span><span>Critical</span>
+    </div>
+    <div class="risk-score-text">
+      Reuse Risk Score: <strong>{{ reuse.risk_score }}/100</strong> —
+      <span class="risk-level-text {{ reuse.overall_risk | lower }}">{{ reuse.overall_risk }}</span>
+    </div>
+  </div>
+</div>
+
+<!-- Reused Groups -->
+{% if reuse.reused_groups %}
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">⚠ Detected Password Reuse Groups</h2>
+    <span class="badge badge-danger">{{ reuse.reused_groups | length }} group(s)</span>
+  </div>
+  {% for group in reuse.reused_groups %}
+  <div class="reuse-group-card {{ group.risk | lower }}">
+    <div class="reuse-group-header">
+      <div class="reuse-group-risk risk-{{ group.risk | lower }}">{{ group.risk }}</div>
+      <div class="reuse-group-count">{{ group.count }} accounts share this password</div>
+    </div>
+    <div class="reuse-group-accounts">
+      {% for acc in group.accounts %}
+      <div class="reuse-group-acc">
+        <div class="rga-avatar">{{ acc.account_name[0] }}</div>
+        <div class="rga-info">
+          <div class="rga-name">{{ acc.account_name }}</div>
+          <div class="rga-user">{{ acc.username }}</div>
+        </div>
+        <div class="rga-warning">⚠</div>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="reuse-group-footer">
+      <span class="reuse-advice-text">
+        All {{ group.count }} accounts above share the same password.
+        A breach on any one account compromises all others.
+      </span>
+    </div>
+  </div>
+  {% endfor %}
+{% else %}
+<div class="card success-card">
+  <div class="success-icon">✅</div>
+  <h3>No password reuse detected!</h3>
+  <p>All your stored accounts appear to use unique passwords. Keep it up!</p>
+</div>
+{% endif %}
+
+<!-- All accounts with status -->
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">All Account Status</h2>
+  </div>
+  <div class="acc-status-table-wrap">
+    <table class="audit-table">
+      <thead>
+        <tr><th>Account</th><th>Username</th><th>Added</th><th>Reuse Status</th></tr>
+      </thead>
+      <tbody>
+        {% for acc in accounts %}
+        {% set is_reused = acc.id in reuse.reused_account_ids %}
+        <tr class="{{ 'row-danger' if is_reused else '' }}">
+          <td>
+            <div class="acc-cell">
+              <div class="acc-avatar">{{ acc.account_name[0] }}</div>
+              <span>{{ acc.account_name }}</span>
+            </div>
+          </td>
+          <td class="mono-text">{{ acc.username }}</td>
+          <td class="mono-text">{{ acc.created_at[:10] if acc.created_at else '—' }}</td>
+          <td>
+            {% if is_reused %}
+            <span class="status-badge danger">♻ Reused</span>
+            {% else %}
+            <span class="status-badge success">✓ Unique</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+        {% if not accounts %}
+        <tr><td colspan="4"><div class="empty-state">No accounts stored yet.</div></td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Recommendations for reuse -->
+<div class="card">
+  <div class="card-header"><h2 class="card-title">🛡 Remediation Guidance</h2></div>
+  <div class="rec-item priority-critical">
+    <div class="rec-icon">🔑</div>
+    <div class="rec-body">
+      <div class="rec-header">
+        <span class="rec-title">Use unique passwords for every account</span>
+        <span class="rec-priority critical">Critical</span>
+      </div>
+      <div class="rec-detail">Password reuse is the #1 cause of account takeover attacks. When one site is breached, attackers try your credentials everywhere (credential stuffing).</div>
+      <div class="rec-action">→ Visit the Analyzer page and update each reused password with a newly generated unique one.</div>
+    </div>
+  </div>
+  <div class="rec-item priority-high">
+    <div class="rec-icon">🗝</div>
+    <div class="rec-body">
+      <div class="rec-header">
+        <span class="rec-title">Use a password manager</span>
+        <span class="rec-priority high">High</span>
+      </div>
+      <div class="rec-detail">Password managers (Bitwarden, 1Password, etc.) generate and store unique, strong passwords for every site — no need to remember them.</div>
+      <div class="rec-action">→ Install a trusted password manager and migrate your credentials.</div>
+    </div>
+  </div>
+  <div class="rec-item priority-medium">
+    <div class="rec-icon">🛡</div>
+    <div class="rec-body">
+      <div class="rec-header">
+        <span class="rec-title">Enable MFA on all accounts</span>
+        <span class="rec-priority medium">Medium</span>
+      </div>
+      <div class="rec-detail">Multi-factor authentication stops 99.9% of automated attacks even if your password is exposed in a breach.</div>
+      <div class="rec-action">→ Enable authenticator app MFA (not SMS) on all critical accounts immediately.</div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Color risk meter
+document.querySelectorAll('.risk-meter-fill').forEach(el => {
+  const risk = el.dataset.risk;
+  const colors = { Low:'#2ed573', Medium:'#ffa502', High:'#ff6b35', Critical:'#ff4757' };
+  el.style.background = colors[risk] || '#888';
+});
+</script>
+{% endblock %}

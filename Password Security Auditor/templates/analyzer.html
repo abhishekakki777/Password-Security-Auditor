@@ -1,0 +1,429 @@
+{% extends 'base.html' %}
+{% block title %}Analyzer — SecureAudit{% endblock %}
+{% block page_title %}Password Analyzer{% endblock %}
+{% block content %}
+
+<div class="analyzer-layout">
+  <!-- LEFT PANEL: Input -->
+  <div class="analyzer-input-panel">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">⚡ Analyze Password</h2>
+      </div>
+
+      <div class="input-group">
+        <label class="input-label">Account Name <span class="optional">(optional)</span></label>
+        <select id="account-select" class="form-select">
+          <option value="">— Analyze without account —</option>
+          {% for acc in accounts %}
+          <option value="{{ acc.id }}" data-name="{{ acc.account_name }}">
+            {{ acc.account_name }} ({{ acc.username }})
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="input-group">
+        <label class="input-label">Password to Analyze</label>
+        <div class="pw-input-wrap">
+          <input type="password" id="pw-input" class="form-input pw-field"
+                 placeholder="Enter password to analyze..."
+                 oninput="onPasswordInput(this.value)" autocomplete="off"/>
+          <button class="pw-toggle" onclick="togglePwVisibility()" title="Toggle visibility">👁</button>
+        </div>
+        <div class="pw-strength-bar-wrap">
+          <div class="pw-strength-bar" id="live-bar"></div>
+        </div>
+        <div class="pw-live-score" id="live-score-label">Enter a password to begin analysis</div>
+      </div>
+
+      <div class="input-group">
+        <label class="input-label">Custom Label <span class="optional">(override)</span></label>
+        <input type="text" id="acc-name-custom" class="form-input" placeholder="e.g. My Gmail Account"/>
+      </div>
+
+      <button class="btn btn-primary btn-full" onclick="runAnalysis()">
+        <span>⚡ Run Full Analysis</span>
+      </button>
+
+      <div class="divider-text">or</div>
+
+      <div class="card add-account-card">
+        <div class="card-header">
+          <h3 class="card-title">＋ Add New Account</h3>
+        </div>
+        <div class="input-group">
+          <input type="text" id="new-acc-name" class="form-input" placeholder="Account name (e.g. Gmail)"/>
+        </div>
+        <div class="input-group">
+          <input type="text" id="new-username" class="form-input" placeholder="Username / Email"/>
+        </div>
+        <div class="input-group">
+          <div class="pw-input-wrap">
+            <input type="password" id="new-password" class="form-input pw-field" placeholder="Password"/>
+            <button class="pw-toggle" onclick="toggleField('new-password')">👁</button>
+          </div>
+        </div>
+        <div class="input-group">
+          <input type="text" id="new-hint" class="form-input" placeholder="Hint (optional, never stored as plaintext)"/>
+        </div>
+        <button class="btn btn-secondary btn-full" onclick="addAccount()">Save Account</button>
+      </div>
+    </div>
+
+    <!-- Account list -->
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">🗂 Stored Accounts</h2>
+        <span class="badge">{{ accounts | length }}</span>
+      </div>
+      <div id="accounts-list">
+        {% for acc in accounts %}
+        <div class="acc-row" id="acc-row-{{ acc.id }}">
+          <div class="acc-icon">{{ acc.account_name[0].upper() }}</div>
+          <div class="acc-info">
+            <div class="acc-name">{{ acc.account_name }}</div>
+            <div class="acc-user">{{ acc.username }}</div>
+          </div>
+          <button class="btn-icon danger" onclick="deleteAccount({{ acc.id }})" title="Delete">🗑</button>
+        </div>
+        {% endfor %}
+        {% if not accounts %}
+        <div class="empty-state">No accounts yet. Add one above.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL: Results -->
+  <div class="analyzer-results-panel" id="results-panel">
+    <div class="results-placeholder" id="results-placeholder">
+      <div class="placeholder-icon">🔍</div>
+      <h3>Enter a password and click Analyze</h3>
+      <p>Results will appear here with full security breakdown</p>
+    </div>
+
+    <!-- Results (hidden until analyzed) -->
+    <div id="analysis-results" style="display:none">
+
+      <!-- Score card -->
+      <div class="card score-card">
+        <div class="score-ring-wrap">
+          <svg class="score-ring" viewBox="0 0 120 120" width="120" height="120">
+            <circle class="ring-bg" cx="60" cy="60" r="52" fill="none" stroke="#1a1a2e" stroke-width="10"/>
+            <circle class="ring-fill" id="ring-fill" cx="60" cy="60" r="52" fill="none"
+                    stroke="#00d4ff" stroke-width="10"
+                    stroke-dasharray="327" stroke-dashoffset="327"
+                    stroke-linecap="round" transform="rotate(-90 60 60)"/>
+          </svg>
+          <div class="score-center">
+            <div class="score-num" id="res-score">0</div>
+            <div class="score-max">/100</div>
+          </div>
+        </div>
+        <div class="score-details">
+          <div class="score-name" id="res-account-name">—</div>
+          <div class="score-level-badge" id="res-level">—</div>
+          <div class="score-meta-row">
+            <span>Risk: <strong id="res-risk">—</strong></span>
+            <span>Length: <strong id="res-length">—</strong></span>
+            <span>Entropy: <strong id="res-entropy">— bits</strong></span>
+          </div>
+          <div class="crack-time-row">
+            <span class="crack-label">Est. Crack Time:</span>
+            <span class="crack-value" id="res-crack">—</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Complexity checks -->
+      <div class="card">
+        <div class="card-header"><h2 class="card-title">Complexity Analysis</h2></div>
+        <div class="complexity-grid">
+          <div class="cx-item" id="cx-upper">
+            <div class="cx-icon">A</div>
+            <div class="cx-label">Uppercase</div>
+            <div class="cx-status" id="cx-upper-icon">✗</div>
+          </div>
+          <div class="cx-item" id="cx-lower">
+            <div class="cx-icon">a</div>
+            <div class="cx-label">Lowercase</div>
+            <div class="cx-status" id="cx-lower-icon">✗</div>
+          </div>
+          <div class="cx-item" id="cx-digit">
+            <div class="cx-icon">1</div>
+            <div class="cx-label">Numbers</div>
+            <div class="cx-status" id="cx-digit-icon">✗</div>
+          </div>
+          <div class="cx-item" id="cx-special">
+            <div class="cx-icon">!@</div>
+            <div class="cx-label">Special Chars</div>
+            <div class="cx-status" id="cx-special-icon">✗</div>
+          </div>
+          <div class="cx-item" id="cx-common">
+            <div class="cx-icon">⚠</div>
+            <div class="cx-label">Common PW</div>
+            <div class="cx-status" id="cx-common-icon">?</div>
+          </div>
+          <div class="cx-item" id="cx-reused">
+            <div class="cx-icon">♻</div>
+            <div class="cx-label">Reused</div>
+            <div class="cx-status" id="cx-reused-icon">?</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Score breakdown -->
+      <div class="card">
+        <div class="card-header"><h2 class="card-title">Score Breakdown</h2></div>
+        <div class="breakdown-bars">
+          <div class="breakdown-row">
+            <span class="breakdown-label">Length</span>
+            <div class="breakdown-bar-wrap">
+              <div class="breakdown-bar" id="bar-length"></div>
+            </div>
+            <span class="breakdown-val" id="val-length">0/30</span>
+          </div>
+          <div class="breakdown-row">
+            <span class="breakdown-label">Complexity</span>
+            <div class="breakdown-bar-wrap">
+              <div class="breakdown-bar" id="bar-complexity"></div>
+            </div>
+            <span class="breakdown-val" id="val-complexity">0/40</span>
+          </div>
+          <div class="breakdown-row">
+            <span class="breakdown-label">Uniqueness</span>
+            <div class="breakdown-bar-wrap">
+              <div class="breakdown-bar" id="bar-unique"></div>
+            </div>
+            <span class="breakdown-val" id="val-unique">0/20</span>
+          </div>
+          <div class="breakdown-row">
+            <span class="breakdown-label">Not Common</span>
+            <div class="breakdown-bar-wrap">
+              <div class="breakdown-bar" id="bar-common"></div>
+            </div>
+            <span class="breakdown-val" id="val-common">0/10</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Reuse warning -->
+      <div class="card" id="reuse-warning-card" style="display:none">
+        <div class="card-header danger-header">
+          <h2 class="card-title">♻ Password Reuse Detected</h2>
+        </div>
+        <div id="reuse-warning-body"></div>
+      </div>
+
+      <!-- Recommendations -->
+      <div class="card">
+        <div class="card-header"><h2 class="card-title">🛡 Security Recommendations</h2></div>
+        <div id="recommendations-list"></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+let analyzing = false;
+
+function onPasswordInput(val) {
+  const bar = document.getElementById('live-bar');
+  const label = document.getElementById('live-score-label');
+  if (!val) { bar.style.width='0%'; bar.style.background='#333'; label.textContent='Enter a password to begin analysis'; return; }
+  // Quick live estimate
+  let score = 0;
+  if (val.length >= 8) score += 20;
+  if (val.length >= 12) score += 10;
+  if (val.length >= 16) score += 10;
+  if (/[A-Z]/.test(val)) score += 15;
+  if (/[a-z]/.test(val)) score += 15;
+  if (/\d/.test(val)) score += 15;
+  if (/[^A-Za-z0-9]/.test(val)) score += 15;
+  score = Math.min(score, 100);
+  bar.style.width = score + '%';
+  const color = score >= 80 ? '#00d4ff' : score >= 60 ? '#2ed573' : score >= 40 ? '#ffa502' : '#ff4757';
+  bar.style.background = color;
+  const lvl = score >= 80 ? 'Very Strong' : score >= 60 ? 'Strong' : score >= 40 ? 'Moderate' : score >= 20 ? 'Weak' : 'Very Weak';
+  label.textContent = `Live estimate: ${lvl} (~${score}/100)`;
+  label.style.color = color;
+}
+
+function togglePwVisibility() {
+  toggleField('pw-input');
+}
+function toggleField(id) {
+  const f = document.getElementById(id);
+  f.type = f.type === 'password' ? 'text' : 'password';
+}
+
+async function runAnalysis() {
+  const pw = document.getElementById('pw-input').value;
+  if (!pw) { showToast('Please enter a password to analyze', 'error'); return; }
+  if (analyzing) return;
+  analyzing = true;
+
+  const accSel = document.getElementById('account-select');
+  const accId = accSel.value || null;
+  const accNameCustom = document.getElementById('acc-name-custom').value;
+  const accName = accNameCustom || (accSel.selectedOptions[0]?.dataset?.name) || 'Custom Password';
+
+  showToast('Analyzing password...', 'info');
+
+  try {
+    const res = await fetch('/api/analyze', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ password: pw, account_id: accId ? parseInt(accId) : null, account_name: accName })
+    });
+    const data = await res.json();
+    if (data.error) { showToast(data.error, 'error'); return; }
+    displayResults(data);
+    showToast('Analysis complete!', 'success');
+  } catch(e) {
+    showToast('Analysis failed. Please try again.', 'error');
+  } finally {
+    analyzing = false;
+  }
+}
+
+function displayResults(data) {
+  document.getElementById('results-placeholder').style.display = 'none';
+  document.getElementById('analysis-results').style.display = 'block';
+
+  // Score ring
+  const score = data.strength_score;
+  const circumference = 2 * Math.PI * 52;
+  const offset = circumference - (score / 100) * circumference;
+  const ring = document.getElementById('ring-fill');
+  ring.style.strokeDashoffset = offset;
+  const color = score >= 80 ? '#00d4ff' : score >= 60 ? '#2ed573' : score >= 40 ? '#ffa502' : '#ff4757';
+  ring.style.stroke = color;
+
+  document.getElementById('res-score').textContent = score;
+  document.getElementById('res-account-name').textContent = data.account_name || '—';
+
+  const levelEl = document.getElementById('res-level');
+  levelEl.textContent = data.security_level;
+  levelEl.className = 'score-level-badge ' + data.security_level.toLowerCase().replace(' ', '-');
+
+  document.getElementById('res-risk').textContent = data.risk_level;
+  document.getElementById('res-length').textContent = data.length + ' chars (' + data.length_category + ')';
+  document.getElementById('res-entropy').textContent = data.entropy_bits + ' bits';
+  document.getElementById('res-crack').textContent = data.crack_time;
+
+  // Complexity
+  setCx('cx-upper', 'cx-upper-icon', data.has_upper);
+  setCx('cx-lower', 'cx-lower-icon', data.has_lower);
+  setCx('cx-digit', 'cx-digit-icon', data.has_digit);
+  setCx('cx-special', 'cx-special-icon', data.has_special);
+  setCxBad('cx-common', 'cx-common-icon', data.is_common);
+  setCxBad('cx-reused', 'cx-reused-icon', data.is_reused);
+
+  // Breakdown bars
+  setBar('bar-length', 'val-length', data.length_score, 30);
+  setBar('bar-complexity', 'val-complexity', data.complexity_score, 40);
+  setBar('bar-unique', 'val-unique', data.uniqueness_score, 20);
+  setBar('bar-common', 'val-common', data.common_score, 10);
+
+  // Reuse warning
+  const reuseCard = document.getElementById('reuse-warning-card');
+  if (data.is_reused && data.reused_in.length > 0) {
+    reuseCard.style.display = 'block';
+    document.getElementById('reuse-warning-body').innerHTML = `
+      <div class="reuse-warning-msg">⚠ This password is also used in:</div>
+      ${data.reused_in.map(a=>`<div class="reuse-acc-pill">${a.account_name} <span>(${a.username})</span></div>`).join('')}
+      <p class="reuse-advice">Change this password immediately to a unique one for each account.</p>`;
+  } else {
+    reuseCard.style.display = 'none';
+  }
+
+  // Recommendations
+  const recList = document.getElementById('recommendations-list');
+  recList.innerHTML = data.recommendations.map(r => `
+    <div class="rec-item priority-${r.priority.toLowerCase()}">
+      <div class="rec-icon">${r.icon}</div>
+      <div class="rec-body">
+        <div class="rec-header">
+          <span class="rec-title">${r.title}</span>
+          <span class="rec-priority ${r.priority.toLowerCase()}">${r.priority}</span>
+        </div>
+        <div class="rec-detail">${r.detail}</div>
+        <div class="rec-action">→ ${r.action}</div>
+      </div>
+    </div>`).join('');
+
+  document.getElementById('results-panel').scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+function setCx(itemId, iconId, value) {
+  const item = document.getElementById(itemId);
+  const icon = document.getElementById(iconId);
+  if (value) {
+    item.classList.add('pass'); item.classList.remove('fail');
+    icon.textContent = '✓'; icon.style.color = '#2ed573';
+  } else {
+    item.classList.add('fail'); item.classList.remove('pass');
+    icon.textContent = '✗'; icon.style.color = '#ff4757';
+  }
+}
+
+function setCxBad(itemId, iconId, value) {
+  const item = document.getElementById(itemId);
+  const icon = document.getElementById(iconId);
+  if (value) {
+    item.classList.add('fail'); item.classList.remove('pass');
+    icon.textContent = '✗'; icon.style.color = '#ff4757';
+  } else {
+    item.classList.add('pass'); item.classList.remove('fail');
+    icon.textContent = '✓'; icon.style.color = '#2ed573';
+  }
+}
+
+function setBar(barId, valId, score, max) {
+  const bar = document.getElementById(barId);
+  const val = document.getElementById(valId);
+  const pct = (score / max) * 100;
+  bar.style.width = pct + '%';
+  bar.style.background = pct >= 80 ? '#00d4ff' : pct >= 60 ? '#2ed573' : pct >= 40 ? '#ffa502' : '#ff4757';
+  val.textContent = score + '/' + max;
+}
+
+async function addAccount() {
+  const name = document.getElementById('new-acc-name').value.trim();
+  const username = document.getElementById('new-username').value.trim();
+  const password = document.getElementById('new-password').value;
+  const hint = document.getElementById('new-hint').value.trim();
+  if (!name || !username || !password) { showToast('All fields required except hint', 'error'); return; }
+
+  try {
+    const res = await fetch('/api/accounts', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({account_name: name, username, password, hint})
+    });
+    const data = await res.json();
+    if (data.success) {
+      showToast(data.message, 'success');
+      setTimeout(() => location.reload(), 1000);
+    } else {
+      showToast(data.error, 'error');
+    }
+  } catch(e) { showToast('Failed to add account', 'error'); }
+}
+
+async function deleteAccount(id) {
+  if (!confirm('Delete this account and its audit history?')) return;
+  try {
+    await fetch('/api/accounts/' + id, {method: 'DELETE'});
+    document.getElementById('acc-row-' + id)?.remove();
+    showToast('Account deleted', 'success');
+  } catch(e) { showToast('Delete failed', 'error'); }
+}
+</script>
+{% endblock %}

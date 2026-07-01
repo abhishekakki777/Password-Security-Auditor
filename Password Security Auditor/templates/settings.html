@@ -1,0 +1,145 @@
+{% extends 'base.html' %}
+{% block title %}Settings — SecureAudit{% endblock %}
+{% block page_title %}Settings{% endblock %}
+{% block content %}
+
+<div class="settings-grid">
+  <div class="card">
+    <div class="card-header"><h2 class="card-title">⚙ Password Policy</h2></div>
+    <div class="settings-form">
+      <div class="setting-row">
+        <div class="setting-label">
+          <span class="setting-name">Minimum Password Length</span>
+          <span class="setting-sub">Passwords shorter than this are flagged as weak</span>
+        </div>
+        <input type="number" id="min_length" class="form-input setting-input"
+               value="{{ settings.min_length or 12 }}" min="6" max="64"/>
+      </div>
+      <div class="setting-row">
+        <div class="setting-label">
+          <span class="setting-name">Require Uppercase Letters</span>
+          <span class="setting-sub">Flag passwords without A–Z</span>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="require_upper" {{ 'checked' if settings.require_upper == '1' }}>
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-label">
+          <span class="setting-name">Require Lowercase Letters</span>
+          <span class="setting-sub">Flag passwords without a–z</span>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="require_lower" {{ 'checked' if settings.require_lower == '1' }}>
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-label">
+          <span class="setting-name">Require Numbers</span>
+          <span class="setting-sub">Flag passwords without digits 0–9</span>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="require_digit" {{ 'checked' if settings.require_digit == '1' }}>
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-label">
+          <span class="setting-name">Require Special Characters</span>
+          <span class="setting-sub">Flag passwords without !@#$% etc.</span>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="require_special" {{ 'checked' if settings.require_special == '1' }}>
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-label">
+          <span class="setting-name">MFA Reminder</span>
+          <span class="setting-sub">Include MFA recommendation in all reports</span>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="mfa_reminder" {{ 'checked' if settings.mfa_reminder == '1' }}>
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+      <div class="setting-actions">
+        <button class="btn btn-primary" onclick="saveSettings()">Save Settings</button>
+        <button class="btn" onclick="resetSettings()">Reset Defaults</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h2 class="card-title">ℹ About</h2></div>
+    <div class="about-content">
+      <div class="about-logo">🔒</div>
+      <h3>Password Security Auditor</h3>
+      <div class="about-version">Version 2.0 Professional</div>
+      <p>A comprehensive cybersecurity tool for evaluating credential security, detecting password reuse, and generating actionable security recommendations.</p>
+      <div class="about-tech">
+        <div class="tech-tag">Python</div>
+        <div class="tech-tag">Flask</div>
+        <div class="tech-tag">SQLite</div>
+        <div class="tech-tag">bcrypt</div>
+        <div class="tech-tag">ReportLab</div>
+      </div>
+      <div class="about-note">
+        ⚠ All passwords are hashed using bcrypt before storage. Plain-text passwords are never retained.
+      </div>
+    </div>
+  </div>
+
+  <div class="card danger-zone">
+    <div class="card-header"><h2 class="card-title">⚠ Danger Zone</h2></div>
+    <div class="danger-actions">
+      <div class="danger-row">
+        <div>
+          <div class="danger-title">Clear Audit History</div>
+          <div class="danger-sub">Remove all audit records. Accounts are preserved.</div>
+        </div>
+        <button class="btn btn-danger" onclick="clearHistory()">Clear History</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function saveSettings() {
+  const settings = {
+    min_length: document.getElementById('min_length').value,
+    require_upper: document.getElementById('require_upper').checked ? '1' : '0',
+    require_lower: document.getElementById('require_lower').checked ? '1' : '0',
+    require_digit: document.getElementById('require_digit').checked ? '1' : '0',
+    require_special: document.getElementById('require_special').checked ? '1' : '0',
+    mfa_reminder: document.getElementById('mfa_reminder').checked ? '1' : '0',
+  };
+  try {
+    const res = await fetch('/api/settings', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(settings)
+    });
+    const data = await res.json();
+    if (data.success) showToast('Settings saved!', 'success');
+  } catch(e) { showToast('Failed to save settings', 'error'); }
+}
+
+function resetSettings() {
+  document.getElementById('min_length').value = 12;
+  ['require_upper','require_lower','require_digit','require_special','mfa_reminder'].forEach(id => {
+    document.getElementById(id).checked = true;
+  });
+  showToast('Settings reset to defaults', 'info');
+}
+
+async function clearHistory() {
+  if (!confirm('Clear all audit history? This cannot be undone.')) return;
+  showToast('Feature: clear history would be implemented here', 'info');
+}
+</script>
+{% endblock %}

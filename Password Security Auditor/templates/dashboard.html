@@ -1,0 +1,223 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard — SecureAudit{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+{% block content %}
+
+<div class="hero-banner">
+  <div class="hero-content">
+    <div class="hero-label">SECURITY POSTURE OVERVIEW</div>
+    <h1 class="hero-title">Password Security<br><span class="accent">Intelligence Center</span></h1>
+    <p class="hero-sub">Real-time monitoring of your credential security landscape</p>
+  </div>
+  <div class="hero-visual">
+    <div class="shield-ring">
+      <div class="shield-inner">
+        <span class="shield-score" id="hero-score">{{ stats.avg_score }}</span>
+        <span class="shield-label">AVG SCORE</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-icon accounts">🗂</div>
+    <div class="stat-info">
+      <div class="stat-value" id="stat-accounts">{{ stats.total_accounts }}</div>
+      <div class="stat-label">Total Accounts</div>
+    </div>
+    <div class="stat-trend up">Monitored</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon audits">⚡</div>
+    <div class="stat-info">
+      <div class="stat-value" id="stat-audits">{{ stats.total_audits }}</div>
+      <div class="stat-label">Audits Run</div>
+    </div>
+    <div class="stat-trend up">Total</div>
+  </div>
+  <div class="stat-card {% if reuse.reused_count > 0 %}danger{% endif %}">
+    <div class="stat-icon reuse">♻</div>
+    <div class="stat-info">
+      <div class="stat-value" id="stat-reused">{{ reuse.reused_count }}</div>
+      <div class="stat-label">Reused Passwords</div>
+    </div>
+    <div class="stat-trend {% if reuse.reused_count > 0 %}down{% else %}up{% endif %}">
+      {{ 'RISK' if reuse.reused_count > 0 else 'Clean' }}
+    </div>
+  </div>
+  <div class="stat-card {% if stats.weak_count > 0 %}warning{% endif %}">
+    <div class="stat-icon weak">🔴</div>
+    <div class="stat-info">
+      <div class="stat-value" id="stat-weak">{{ stats.weak_count }}</div>
+      <div class="stat-label">Weak Passwords</div>
+    </div>
+    <div class="stat-trend {% if stats.weak_count > 0 %}down{% else %}up{% endif %}">
+      {{ 'Action Needed' if stats.weak_count > 0 else 'Clear' }}
+    </div>
+  </div>
+</div>
+
+<div class="dashboard-grid">
+  <div class="card wide-card">
+    <div class="card-header">
+      <h2 class="card-title">Recent Audit Activity</h2>
+      <a href="/analyzer" class="btn btn-sm">+ New Audit</a>
+    </div>
+    {% if recent_audits %}
+    <div class="audit-table-wrap">
+      <table class="audit-table">
+        <thead>
+          <tr><th>Account</th><th>Score</th><th>Level</th><th>Risk</th><th>Date</th></tr>
+        </thead>
+        <tbody>
+          {% for audit in recent_audits %}
+          <tr>
+            <td><span class="acc-pill">{{ audit.account_name or '—' }}</span></td>
+            <td>
+              <div class="mini-bar-wrap">
+                <div class="mini-bar" style="width:{{ audit.strength_score }}%"
+                     data-score="{{ audit.strength_score }}"></div>
+                <span>{{ audit.strength_score }}</span>
+              </div>
+            </td>
+            <td><span class="level-badge {{ audit.security_level | lower | replace(' ', '-') }}">{{ audit.security_level }}</span></td>
+            <td><span class="risk-tag {{ audit.risk_level | lower | replace('-', '') }}">{{ audit.risk_level }}</span></td>
+            <td class="mono-text">{{ audit.audited_at[:16] if audit.audited_at else '—' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <div class="empty-icon">📋</div>
+      <p>No audits yet. <a href="/analyzer">Analyze your first password</a></p>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h2 class="card-title">Security Distribution</h2></div>
+    <div class="donut-chart-wrap">
+      <canvas id="donutChart" width="200" height="200"></canvas>
+      <div class="donut-legend" id="donut-legend"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h2 class="card-title">Quick Actions</h2></div>
+    <div class="quick-actions">
+      <a href="/analyzer" class="qa-btn">
+        <span class="qa-icon">⚡</span>
+        <span>Analyze Password</span>
+      </a>
+      <a href="/reuse" class="qa-btn">
+        <span class="qa-icon">♻</span>
+        <span>Check Reuse</span>
+      </a>
+      <button class="qa-btn" onclick="generateReport()">
+        <span class="qa-icon">📊</span>
+        <span>Generate Report</span>
+      </button>
+      <a href="/recommendations" class="qa-btn">
+        <span class="qa-icon">🛡</span>
+        <span>View Tips</span>
+      </a>
+    </div>
+  </div>
+
+  {% if reuse.reused_groups %}
+  <div class="card alert-card">
+    <div class="card-header">
+      <h2 class="card-title">⚠ Reuse Alerts</h2>
+      <span class="badge badge-danger">{{ reuse.reused_groups | length }} Groups</span>
+    </div>
+    {% for group in reuse.reused_groups %}
+    <div class="reuse-alert-row">
+      <div class="reuse-risk-dot {{ group.risk | lower }}"></div>
+      <div class="reuse-info">
+        <div class="reuse-accs">{{ group.accounts | map(attribute='account_name') | join(' · ') }}</div>
+        <div class="reuse-sub">{{ group.count }} accounts share this password · Risk: {{ group.risk }}</div>
+      </div>
+    </div>
+    {% endfor %}
+    <a href="/reuse" class="btn btn-danger btn-sm mt-2">View Full Report →</a>
+  </div>
+  {% endif %}
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Fetch stats and update donut
+async function loadDashboard() {
+  try {
+    const res = await fetch('/api/audit-history?limit=100');
+    const audits = await res.json();
+    const levels = {Weak:0, Moderate:0, Strong:0, 'Very Strong':0, 'Very Weak':0};
+    audits.forEach(a => { if(levels[a.security_level] !== undefined) levels[a.security_level]++; });
+    drawDonut(levels);
+  } catch(e) {}
+}
+
+function drawDonut(levels) {
+  const canvas = document.getElementById('donutChart');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const data = [
+    { label:'Very Strong', value: levels['Very Strong'] || 0, color:'#00d4ff' },
+    { label:'Strong',      value: levels['Strong'] || 0,       color:'#2ed573' },
+    { label:'Moderate',    value: levels['Moderate'] || 0,     color:'#ffa502' },
+    { label:'Weak',        value: (levels['Weak']||0)+(levels['Very Weak']||0), color:'#ff4757' },
+  ];
+  const total = data.reduce((s,d)=>s+d.value,0);
+  if (total === 0) { ctx.fillStyle='#333'; ctx.font='14px Inter'; ctx.fillText('No data yet',30,100); return; }
+  const cx=100, cy=100, r=80, inner=50;
+  let angle = -Math.PI/2;
+  data.forEach(d=>{
+    const slice = (d.value/total)*Math.PI*2;
+    ctx.beginPath();
+    ctx.moveTo(cx,cy);
+    ctx.arc(cx,cy,r,angle,angle+slice);
+    ctx.fillStyle=d.color;
+    ctx.fill();
+    angle+=slice;
+  });
+  ctx.beginPath();
+  ctx.arc(cx,cy,inner,0,Math.PI*2);
+  ctx.fillStyle='#0d0d1a';
+  ctx.fill();
+
+  const legend = document.getElementById('donut-legend');
+  if(legend) {
+    legend.innerHTML = data.map(d=>
+      `<div class="legend-row"><span class="legend-dot" style="background:${d.color}"></span><span>${d.label}: ${d.value}</span></div>`
+    ).join('');
+  }
+}
+
+// Animate mini bars by score color
+document.querySelectorAll('.mini-bar').forEach(bar=>{
+  const s = parseInt(bar.dataset.score||0);
+  bar.style.background = s>=80?'#00d4ff':s>=60?'#2ed573':s>=40?'#ffa502':'#ff4757';
+});
+
+loadDashboard();
+
+async function generateReport() {
+  showToast('Generating report...', 'info');
+  try {
+    const res = await fetch('/api/generate-report', {method:'POST', headers:{'Content-Type':'application/json'}});
+    const data = await res.json();
+    if(data.success) {
+      showToast('Report generated successfully!', 'success');
+      setTimeout(()=>location.href='/reports', 1500);
+    } else {
+      showToast(data.error || 'Failed to generate report', 'error');
+    }
+  } catch(e) { showToast('Error generating report', 'error'); }
+}
+</script>
+{% endblock %}

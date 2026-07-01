@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>{% block title %}Password Security Auditor{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><text y='20' font-size='20'>🔒</text></svg>"/>
+</head>
+<body>
+
+<div class="scanline"></div>
+
+<nav class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <div class="logo">
+      <span class="logo-icon">🔒</span>
+      <div class="logo-text">
+        <span class="logo-title">SecureAudit</span>
+        <span class="logo-sub">v2.0 Professional</span>
+      </div>
+    </div>
+  </div>
+
+  <ul class="nav-links">
+    <li><a href="/dashboard" class="nav-link {% if request.path == '/dashboard' %}active{% endif %}">
+      <span class="nav-icon">⬡</span><span>Dashboard</span>
+    </a></li>
+    <li><a href="/analyzer" class="nav-link {% if request.path == '/analyzer' %}active{% endif %}">
+      <span class="nav-icon">⚡</span><span>Analyzer</span>
+    </a></li>
+    <li><a href="/reuse" class="nav-link {% if request.path == '/reuse' %}active{% endif %}">
+      <span class="nav-icon">♻</span><span>Reuse Detection</span>
+    </a></li>
+    <li><a href="/recommendations" class="nav-link {% if request.path == '/recommendations' %}active{% endif %}">
+      <span class="nav-icon">🛡</span><span>Recommendations</span>
+    </a></li>
+    <li><a href="/reports" class="nav-link {% if request.path == '/reports' %}active{% endif %}">
+      <span class="nav-icon">📊</span><span>Audit Reports</span>
+    </a></li>
+    <li><a href="/settings" class="nav-link {% if request.path == '/settings' %}active{% endif %}">
+      <span class="nav-icon">⚙</span><span>Settings</span>
+    </a></li>
+  </ul>
+
+  <div class="sidebar-footer">
+    <div class="status-dot"></div>
+    <span>System Secure</span>
+  </div>
+</nav>
+
+<div class="main-content">
+  <header class="topbar">
+    <button class="hamburger" id="hamburger" onclick="toggleSidebar()">☰</button>
+    <div class="topbar-title">{% block page_title %}Dashboard{% endblock %}</div>
+    <div class="topbar-right">
+      <div class="threat-level" id="threat-badge">
+        <span class="pulse-dot"></span>
+        <span id="threat-text">Loading...</span>
+      </div>
+      <span class="topbar-time" id="topbar-time"></span>
+    </div>
+  </header>
+
+  <main class="page-content">
+    {% block content %}{% endblock %}
+  </main>
+</div>
+
+<div id="toast-container"></div>
+
+<script src="{{ url_for('static', filename='js/script.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,127 @@
+{% extends 'base.html' %}
+{% block title %}Audit Reports — SecureAudit{% endblock %}
+{% block page_title %}Audit Reports{% endblock %}
+{% block content %}
+
+<div class="reports-toolbar">
+  <button class="btn btn-primary" onclick="generateNewReport()">
+    📊 Generate New Report
+  </button>
+  <div class="reports-count">{{ reports | length }} report(s) available</div>
+</div>
+
+{% if reports %}
+<div class="reports-grid">
+  {% for report in reports %}
+  <div class="report-card">
+    <div class="report-card-header">
+      <div class="report-title">{{ report.report_title or 'Security Report' }}</div>
+      <div class="report-date mono-text">{{ report.generated_at[:16] if report.generated_at else '—' }}</div>
+    </div>
+    <div class="report-stats">
+      <div class="rs-item">
+        <div class="rs-val">{{ report.total_accounts }}</div>
+        <div class="rs-label">Accounts</div>
+      </div>
+      <div class="rs-item {{ 'danger' if report.reused_count > 0 else '' }}">
+        <div class="rs-val">{{ report.reused_count }}</div>
+        <div class="rs-label">Reused</div>
+      </div>
+      <div class="rs-item">
+        <div class="rs-val">{{ report.avg_score | round(1) }}</div>
+        <div class="rs-label">Avg Score</div>
+      </div>
+      <div class="rs-item {{ 'danger' if report.weak_count > 0 else '' }}">
+        <div class="rs-val">{{ report.weak_count }}</div>
+        <div class="rs-label">Weak</div>
+      </div>
+    </div>
+    <div class="report-bar-wrap">
+      <div class="report-bar">
+        {% set total = report.weak_count + report.moderate_count + report.strong_count + report.very_strong_count %}
+        {% if total > 0 %}
+        <div class="rb-seg weak" style="width: {{ (report.weak_count / total * 100) | round }}%"></div>
+        <div class="rb-seg moderate" style="width: {{ (report.moderate_count / total * 100) | round }}%"></div>
+        <div class="rb-seg strong" style="width: {{ (report.strong_count / total * 100) | round }}%"></div>
+        <div class="rb-seg very-strong" style="width: {{ (report.very_strong_count / total * 100) | round }}%"></div>
+        {% endif %}
+      </div>
+      <div class="rb-legend">
+        <span class="rb-dot weak"></span>Weak
+        <span class="rb-dot moderate"></span>Moderate
+        <span class="rb-dot strong"></span>Strong
+        <span class="rb-dot very-strong"></span>Very Strong
+      </div>
+    </div>
+    <div class="report-actions">
+      <button class="btn btn-sm" onclick="viewReport({{ report.id }})">👁 View</button>
+      <a href="/api/export-pdf/{{ report.id }}" class="btn btn-sm btn-primary" target="_blank">
+        📄 Export PDF
+      </a>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card">
+  <div class="empty-state large">
+    <div class="empty-icon">📊</div>
+    <h3>No reports yet</h3>
+    <p>Generate your first audit report to see a comprehensive security analysis of all your accounts.</p>
+    <button class="btn btn-primary mt-2" onclick="generateNewReport()">Generate First Report</button>
+  </div>
+</div>
+{% endif %}
+
+<!-- Report Modal -->
+<div class="modal-overlay" id="report-modal" style="display:none" onclick="closeModal(event)">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h2 id="modal-title">Report Details</h2>
+      <button class="modal-close" onclick="document.getElementById('report-modal').style.display='none'">✕</button>
+    </div>
+    <div class="modal-body" id="modal-body">Loading...</div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function generateNewReport() {
+  showToast('Generating comprehensive report...', 'info');
+  try {
+    const res = await fetch('/api/generate-report', {method:'POST', headers:{'Content-Type':'application/json'}});
+    const data = await res.json();
+    if (data.success) {
+      showToast('Report generated successfully!', 'success');
+      setTimeout(() => location.reload(), 1200);
+    } else {
+      showToast(data.error || 'Failed to generate report', 'error');
+    }
+  } catch(e) { showToast('Error generating report', 'error'); }
+}
+
+async function viewReport(id) {
+  document.getElementById('report-modal').style.display = 'flex';
+  document.getElementById('modal-body').innerHTML = '<div class="loading-spin">Loading...</div>';
+  try {
+    const res = await fetch('/api/generate-report', {method:'POST', headers:{'Content-Type':'application/json'}});
+    // Just show stats for now
+    const r = document.getElementById('modal-body');
+    r.innerHTML = `<p>Report ID: ${id}</p>
+      <p>Full report data is available in the PDF export.</p>
+      <p>Click <strong>Export PDF</strong> to download the complete formatted report.</p>
+      <a href="/api/export-pdf/${id}" class="btn btn-primary" target="_blank">📄 Download PDF</a>`;
+  } catch(e) {
+    document.getElementById('modal-body').innerHTML = '<p>Failed to load report</p>';
+  }
+}
+
+function closeModal(e) {
+  if (e.target === document.getElementById('report-modal')) {
+    document.getElementById('report-modal').style.display = 'none';
+  }
+}
+</script>
+{% endblock %}

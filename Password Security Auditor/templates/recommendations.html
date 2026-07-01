@@ -1,0 +1,190 @@
+{% extends 'base.html' %}
+{% block title %}Recommendations — SecureAudit{% endblock %}
+{% block page_title %}Security Recommendations{% endblock %}
+{% block content %}
+
+<div class="rec-page-intro">
+  <div class="card intro-card">
+    <div class="intro-icon">🛡</div>
+    <div class="intro-text">
+      <h2>Personalized Security Guidance</h2>
+      <p>Recommendations are generated from your audit history and current security posture.
+         Address Critical and High priority items first.</p>
+    </div>
+  </div>
+</div>
+
+<!-- Priority Summary -->
+<div class="priority-summary">
+  <div class="ps-card critical" id="ps-critical">
+    <div class="ps-num" id="count-critical">0</div>
+    <div class="ps-label">Critical</div>
+  </div>
+  <div class="ps-card high" id="ps-high">
+    <div class="ps-num" id="count-high">0</div>
+    <div class="ps-label">High</div>
+  </div>
+  <div class="ps-card medium" id="ps-medium">
+    <div class="ps-num" id="count-medium">0</div>
+    <div class="ps-label">Medium</div>
+  </div>
+  <div class="ps-card low" id="ps-low">
+    <div class="ps-num" id="count-low">0</div>
+    <div class="ps-label">Low</div>
+  </div>
+</div>
+
+<!-- General best-practice recommendations always shown -->
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">Universal Security Guidelines</h2>
+    <span class="badge">Best Practices</span>
+  </div>
+
+  <div class="rec-item priority-critical">
+    <div class="rec-icon">🚫</div>
+    <div class="rec-body">
+      <div class="rec-header">
+        <span class="rec-title">Never reuse passwords</span>
+        <span class="rec-priority critical">Critical</span>
+      </div>
+      <div class="rec-detail">Password reuse enables credential stuffing attacks. A single breach can compromise every account sharing that password.</div>
+      <div class="rec-action">→ Use the Reuse Detection page to identify and fix shared passwords.</div>
+    </div>
+  </div>
+
+  <div class="rec-item priority-critical">
+    <div class="rec-icon">🚨</div>
+    <div class="rec-body">
+      <div class="rec-header">
+        <span class="rec-title">Avoid common and dictionary passwords</span>
+        <span class="rec-priority critical">Critical</span>
+      </div>
+      <div class="rec-detail">Attackers use lists of millions of common passwords in brute-force attacks. These are cracked in seconds regardless of length.</div>
+      <div class="rec-action">→ Replace common passwords immediately. Use random passphrases or generated passwords.</div>
+    </div>
+  </div>
+
+  <div class="rec-item priority-high">
+    <div class="rec-icon">📏</div>
+    <div class="rec-body">
+      <div class="rec-header">
+        <span class="rec-title">Use passwords of 16+ characters</span>
+        <span class="rec-priority high">High</span>
+      </div>
+      <div class="rec-detail">Every additional character exponentially multiplies the time to crack a password. 16+ characters is the current best-practice minimum.</div>
+      <div class="rec-action">→ Aim for 16–24 characters. A passphrase like "CorrectHorseBatteryStaple!" is long AND memorable.</div>
+    </div>
+  </div>
+
+  <div class="rec-item priority-high">
+    <div class="rec-icon">💠</div>
+    <div class="rec-body">
+      <div class="rec-header">
+        <span class="rec-title">Mix all four character types</span>
+        <span class="rec-priority high">High</span>
+      </div>
+      <div class="rec-detail">Uppercase, lowercase, numbers, and special characters together maximise the character set size, making brute-force attacks exponentially harder.</div>
+      <div class="rec-action">→ Ensure every password contains at least one of each: A-Z, a-z, 0-9, !@#$%.</div>
+    </div>
+  </div>
+
+  <div class="rec-item priority-medium">
+    <div class="rec-icon">🛡</div>
+    <div class="rec-body">
+      <div class="rec-header">
+        <span class="rec-title">Enable Multi-Factor Authentication (MFA)</span>
+        <span class="rec-priority medium">Medium</span>
+      </div>
+      <div class="rec-detail">MFA blocks 99.9% of automated account compromise attacks. Even a leaked password is useless to an attacker without the second factor.</div>
+      <div class="rec-action">→ Enable TOTP-based MFA (Google Authenticator, Authy) on email, banking, and social accounts.</div>
+    </div>
+  </div>
+
+  <div class="rec-item priority-medium">
+    <div class="rec-icon">🗝</div>
+    <div class="rec-body">
+      <div class="rec-header">
+        <span class="rec-title">Use a trusted password manager</span>
+        <span class="rec-priority medium">Medium</span>
+      </div>
+      <div class="rec-detail">Password managers generate, store, and auto-fill strong, unique passwords for every site — eliminating the human tendency to reuse or simplify passwords.</div>
+      <div class="rec-action">→ Recommended: Bitwarden (free, open-source), 1Password, or KeePassXC (local).</div>
+    </div>
+  </div>
+
+  <div class="rec-item priority-low">
+    <div class="rec-icon">🔄</div>
+    <div class="rec-body">
+      <div class="rec-header">
+        <span class="rec-title">Rotate passwords periodically</span>
+        <span class="rec-priority low">Low</span>
+      </div>
+      <div class="rec-detail">Changing passwords regularly limits the window of exposure if a breach occurred without your knowledge.</div>
+      <div class="rec-action">→ Rotate critical account passwords (email, banking) every 6–12 months.</div>
+    </div>
+  </div>
+
+  <div class="rec-item priority-low">
+    <div class="rec-icon">🔔</div>
+    <div class="rec-body">
+      <div class="rec-header">
+        <span class="rec-title">Monitor for breach notifications</span>
+        <span class="rec-priority low">Low</span>
+      </div>
+      <div class="rec-detail">Services like HaveIBeenPwned alert you when your email appears in known data breaches, letting you respond quickly.</div>
+      <div class="rec-action">→ Register your email at haveibeenpwned.com for free breach notifications.</div>
+    </div>
+  </div>
+</div>
+
+<!-- History-based -->
+{% if history %}
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">Insights from Your Audit History</h2>
+    <span class="badge">{{ history | length }} audits</span>
+  </div>
+  <div class="history-insight-grid">
+    {% set avg_score = (history | sum(attribute='strength_score') / history | length) | round(1) %}
+    {% set common_count = history | selectattr('common_password', 'equalto', 1) | list | length %}
+    {% set reused_count = 0 %}
+
+    <div class="insight-card">
+      <div class="insight-icon">📊</div>
+      <div class="insight-val">{{ avg_score }}</div>
+      <div class="insight-label">Avg Score (last {{ history | length }})</div>
+    </div>
+    <div class="insight-card {% if common_count > 0 %}danger{% endif %}">
+      <div class="insight-icon">⚠</div>
+      <div class="insight-val">{{ common_count }}</div>
+      <div class="insight-label">Common PW Found</div>
+    </div>
+    <div class="insight-card">
+      <div class="insight-icon">✓</div>
+      <div class="insight-val">{{ history | selectattr('has_special', 'equalto', 1) | list | length }}</div>
+      <div class="insight-label">Had Special Chars</div>
+    </div>
+    <div class="insight-card">
+      <div class="insight-icon">📏</div>
+      <div class="insight-val">
+        {{ (history | sum(attribute='password_length') / history | length) | round(1) }}
+      </div>
+      <div class="insight-label">Avg Password Length</div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Count recommendation priorities from the universal list and display
+const counts = { critical: 3, high: 2, medium: 2, low: 2 };
+document.getElementById('count-critical').textContent = counts.critical;
+document.getElementById('count-high').textContent = counts.high;
+document.getElementById('count-medium').textContent = counts.medium;
+document.getElementById('count-low').textContent = counts.low;
+</script>
+{% endblock %}
